@@ -40,11 +40,8 @@ public:
         return true;
     }
 
-    uintptr_t GetGUObjectArrayPtr() const override
+    uintptr_t FindGUObjectArrayByPattern() const override
     {
-        if (uintptr_t a = FindGUObjectArrayViaFinishDestroy())
-            return a;
-
         std::string ida_pattern = "12 40 B9 ? 3E 40 B9 ? ? ? 6B ? ? ? 54 ? ? ? ? ? ? ? 91";
         const int step = 0xf;
 
@@ -52,11 +49,6 @@ public:
 
         uintptr_t adrl = Arm64::DecodeADRL(findIdaPattern(map_type, ida_pattern, step));
         return IsObjectArray(adrl) ? adrl : 0;
-    }
-
-    uintptr_t GetNamesPtr() const override
-    {
-        return GetUnrealELF().base();
     }
 
     UE_Offsets *GetOffsets() const override
@@ -89,14 +81,5 @@ public:
             offsets.TUObjectArray.NumElementsPerChunk = 0;  // flat read of the single inline chunk
         }
         return &offsets;
-    }
-
-    std::string GetNameByID(int32_t id) const override
-    {
-        if (FindFNameToString())
-        {
-            return GetNameByID_ViaToString(id);
-        }
-        return IGameProfile::GetNameByID(id);
     }
 };

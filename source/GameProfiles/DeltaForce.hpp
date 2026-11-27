@@ -36,11 +36,8 @@ public:
         return false;
     }
 
-    uintptr_t GetGUObjectArrayPtr() const override
+    uintptr_t FindGUObjectArrayByPattern() const override
     {
-        if (uintptr_t a = FindGUObjectArrayViaFinishDestroy())
-            return a;
-
         std::vector<std::pair<std::string, int>> idaPatterns = {
             {"? 00 A0 52 ? 00 A0 52 ? ? ? 1A ? ? ? 1B ? ? ? ? ? ? ? 91", 0x10},
             {"68 22 40 39 ? ? ? 34 ? ? ? ? ? ? ? 91 E1 03 13 AA 7F 22 00 39", 0x8},

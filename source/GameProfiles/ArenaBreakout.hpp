@@ -32,11 +32,8 @@ public:
         return false;
     }
 
-    uintptr_t GetGUObjectArrayPtr() const override
+    uintptr_t FindGUObjectArrayByPattern() const override
     {
-        if (uintptr_t a = FindGUObjectArrayViaFinishDestroy())
-            return a;
-
         std::vector<std::pair<std::string, int>> idaPatterns = {
             {"91 E1 03 ? AA E0 03 08 AA E2 03 1F 2A", -7},
             {"B4 21 0C 40 B9 ? ? ? ? ? ? ? 91", 5},
@@ -57,23 +54,9 @@ public:
         return 0;
     }
 
-    uintptr_t GetNamesPtr() const override
-    {
-        return GetUnrealELF().base();
-    }
-
     UE_Offsets *GetOffsets() const override
     {
         static UE_Offsets offsets = UE_DefaultOffsets::UE4_25_27(isUsingCasePreservingName());
         return &offsets;
-    }
-
-    std::string GetNameByID(int32_t id) const override
-    {
-        if (FindFNameToString())
-        {
-            return GetNameByID_ViaToString(id);
-        }
-        return IGameProfile::GetNameByID(id);
     }
 };
