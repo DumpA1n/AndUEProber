@@ -1,5 +1,4 @@
 #include <atomic>
-#include <cstdint>
 #include <jni.h>
 #include <stdlib.h>
 #include <string>
@@ -13,15 +12,12 @@
 // Gives the engine time to register its startup objects after injection.
 constexpr unsigned kWaitSeconds = 8;
 
-// Match the injector activation contract used by AndUEProber.
-constexpr uintptr_t kAndKittyMagic = 1337;
-constexpr uintptr_t kZygoteInjectorMagic = 2006124;
-
+// AndKittyInjector passes 1337 as the reserved argument; loading the library
+// any other way does nothing.
 extern "C" jint JNIEXPORT JNI_OnLoad(JavaVM *, void *key)
 {
     static std::atomic<bool> started{false};
-    const uintptr_t magic = reinterpret_cast<uintptr_t>(key);
-    if ((magic == kAndKittyMagic || magic == kZygoteInjectorMagic) && !started.exchange(true))
+    if (key == reinterpret_cast<void *>(1337) && !started.exchange(true))
     {
         std::thread([]
         {
