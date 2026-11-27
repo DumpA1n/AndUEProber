@@ -521,12 +521,13 @@ namespace
             // The slot from `from` at which the most sampled properties of the class point
             // to an object `is` accepts. Slots past a small subclass read the next heap
             // object, which agrees across samples far less often than the real member.
-            auto member = [&](const char *cls, uintptr_t from, const std::function<bool(uintptr_t)> &is) -> std::optional<uintptr_t>
+            auto member = [&](const char *cls, uintptr_t from, const std::function<bool(uintptr_t)> &is,
+                              uintptr_t end = UINTPTR_MAX) -> std::optional<uintptr_t>
             {
                 const auto &samples = properties[cls];
                 std::optional<uintptr_t> best;
                 size_t most = 0;
-                for (uintptr_t off = from; off < from + 0x20; off += 8)
+                for (uintptr_t off = from; off < std::min(from + 0x20, end); off += 8)
                 {
                     const size_t count = std::count_if(samples.begin(), samples.end(), [&](uintptr_t p) { return is(ReadPtr(p + off)); });
                     if (count > most)
@@ -550,10 +551,20 @@ namespace
             Set("FSoftClassProperty::MetaClass", o.FSoftClassProperty.MetaClass, member("SoftClassProperty", o.FObjectPropertyBase.PropertyClass + 8, isClass));
             Set("FByteProperty::Enum", o.FByteProperty.Enum, member("ByteProperty", size, [&](uintptr_t p) { return enumClass && ClassOf(p) == enumClass; }));
             Set("FInterfaceProperty::InterfaceClass", o.FInterfaceProperty.InterfaceClass, member("InterfaceProperty", size, isClass));
-            Set("FFieldPathProperty::PropertyClass", o.FFieldPathProperty.PropertyClass, member("FieldPathProperty", size, [&](uintptr_t p)
+            // PropertyClass must fit inside the allocation made by the field's factory.
+            const auto &fieldPaths = properties["FieldPathProperty"];
+            const auto fieldPathClass = fieldPaths.empty() ? 0 : ReadPtr(fieldPaths.front() + o.FField.ClassPrivate);
+            const uint32_t fieldPathSize = UE_FFieldClass(reinterpret_cast<uint8_t *>(fieldPathClass)).GetInstanceSize();
+            std::optional<uintptr_t> fieldPathClassOffset;
+            if (fieldPathSize >= size + sizeof(uintptr_t))
             {
-                return EndsWith(NameAt(p + o.FFieldClass.Name), "Property");
-            }));
+                fieldPathClassOffset = member("FieldPathProperty", size, [&](uintptr_t p)
+                {
+                    const auto name = NameAt(p + o.FFieldClass.Name);
+                    return Eq(name, "Field") || EndsWith(name, "Property");
+                }, fieldPathSize - sizeof(uintptr_t) + 1);
+            }
+            Set("FFieldPathProperty::PropertyClass", o.FFieldPathProperty.PropertyClass, fieldPathClassOffset);
             Set("FDelegateProperty::SignatureFunction", o.FDelegateProperty.SignatureFunction, member("DelegateProperty", size, isSignature(FUNC_Delegate)));
             auto multicast = member("MulticastInlineDelegateProperty", size, isSignature(FUNC_Delegate | FUNC_MulticastDelegate));
             if (!multicast) multicast = member("MulticastSparseDelegateProperty", size, isSignature(FUNC_Delegate | FUNC_MulticastDelegate));
